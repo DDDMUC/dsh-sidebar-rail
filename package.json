@@ -1,0 +1,56 @@
+{
+  "name": "dsh-sidebar-rail",
+  "version": "0.1.0",
+  "description": "把 DSH 左侧栏压成一根窄条：全局入口变图标、会话仍留在栏内，鼠标悬浮看全名。",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "LICENSE",
+    "README.md"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "sidebar",
+    "rail",
+    "compact",
+    "narrow"
+  ],
+  "author": "DDDMUC",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DDDMUC/dsh-sidebar-rail.git"
+  },
+  "homepage": "https://github.com/DDDMUC/dsh-sidebar-rail#readme",
+  "bugs": {
+    "url": "https://github.com/DDDMUC/dsh-sidebar-rail/issues"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
