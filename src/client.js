@@ -89,10 +89,10 @@ window.__ModuleLoader__.load({
      * grid template and the rail's own metrics) cannot disagree.
      */
     const CSS = [
-      // The frame is the grid that owns the sidebar column. `:has` keeps this pointed
-      // at the frame without naming a class hash, and the collapsed guard keeps the
-      // plugin out of DSH's own rail-in-collapsed state.
-      'html[' + ATTR + '="on"] [data-sidebar-collapsed]:not([data-sidebar-collapsed="true"]) {'
+      // The frame is the grid that owns the sidebar column; stamp() marks it. The
+      // collapsed guard sits on the attribute DSH itself writes, so the plugin stays
+      // out of DSH's own rail-in-collapsed state.
+      'html[' + ATTR + '="on"] [data-dsh-sidebar-rail-frame]:not([data-sidebar-collapsed="true"]) {'
       , '  grid-template-columns: var(' + TRACK_VAR + ', ' + RAIL_WIDTH + 'px) minmax(400px, 1fr) minmax(0px, 70%) !important;'
       , '}'
       // The mounted sidebar root keeps its own inline width; while the rail is on it
@@ -219,6 +219,23 @@ window.__ModuleLoader__.load({
       return hashes
     }
 
+    /**
+     * The grid that owns the sidebar column.
+     *
+     * It is the first element under the app root, which is the only structural
+     * relation in this file that does not depend on a class hash: the shipped
+     * frame is literally that element and `#root` is the shell's mount point.
+     */
+    function frameNode() {
+      const appRoot = document.getElementById('root')
+      if (appRoot === null) return null
+      const first = appRoot.firstElementChild
+      if (first === null) return null
+      // Only take it when it really contains the sidebar root marked above, so a
+      // shell that wraps things differently cannot be mistaken for the frame.
+      return first.querySelector('[data-dsh-sidebar-rail-root]') === null ? null : first
+    }
+
     /** Every node carrying one stable suffix, or an empty list before boot. */
     function bySuffix(prefix, suffix) {
       if (prefix === null) return []
@@ -245,8 +262,14 @@ window.__ModuleLoader__.load({
       if (found === null) return false;
       let changed = false;
 
+      // The roots first: frameNode() finds the frame THROUGH one of them, so the
+      // order here is load-bearing.
       for (const root of bySuffix(found.sidebar, 'root')) {
         if (mark(root, 'data-dsh-sidebar-rail-root') === true) changed = true;
+      }
+      const frame = frameNode()
+      if (frame !== null) {
+        if (mark(frame, 'data-dsh-sidebar-rail-frame') === true) changed = true;
       }
       for (const list of bySuffix(found.sidebar, 'panelList')) {
         if (mark(list, 'data-dsh-sidebar-rail-panels') === true) changed = true;

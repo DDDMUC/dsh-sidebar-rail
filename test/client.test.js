@@ -53,8 +53,36 @@ test('every stylesheet rule is scoped by this plugin attribute', () => {
 
 test('the collapsed state is explicitly excluded', () => {
   assert.ok(
-    source.includes('[data-sidebar-collapsed]:not([data-sidebar-collapsed="true"])'),
+    source.includes('[data-dsh-sidebar-rail-frame]:not([data-sidebar-collapsed="true"])'),
     "DSH's own collapsed rail must be left alone",
+  )
+})
+
+test('the sidebar roots are marked before the frame is looked up', () => {
+  // frameNode() finds the frame through a marked root, so stamping the frame first
+  // would always return null on the first pass - the bug this test pins.
+  const body = source.slice(source.indexOf('const frame = frameNode()') - 500,
+                            source.indexOf('function initialOf'))
+  const rootAt = body.indexOf("bySuffix(found.sidebar, 'root')")
+  const frameAt = body.indexOf('const frame = frameNode()')
+  assert.ok(rootAt >= 0, 'the roots must be stamped in the same pass')
+  assert.ok(frameAt >= 0, 'and the frame looked up')
+  assert.ok(
+    rootAt < frameAt,
+    'the roots must be stamped first, saw root@' + rootAt + ' frame@' + frameAt,
+  )
+})
+
+test('the grid owner is found structurally and marked, never by class', () => {
+  // The frame has to be stamped, because the grid rule keys off that mark. It is
+  // reached through #root's first element, which is the only structural relation
+  // here that survives a CSS-module rebuild.
+  assert.ok(source.includes('data-dsh-sidebar-rail-frame'), 'the frame must be marked')
+  assert.ok(source.includes("document.getElementById('root')"), 'reached through the shell mount point')
+  assert.ok(source.includes('firstElementChild'), 'as the first element under it')
+  assert.ok(
+    source.includes("first.querySelector('[data-dsh-sidebar-rail-root]')"),
+    'and only when it really contains the sidebar root',
   )
 })
 
