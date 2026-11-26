@@ -46,8 +46,14 @@ test('every stylesheet rule is scoped by this plugin attribute', () => {
     .filter((line) => line.endsWith("{'"))
   assert.ok(selectors.length >= 6, 'the rail rules must be found, saw ' + selectors.length)
   for (const line of selectors) {
-    const scoped = line.startsWith("'html['") || line.startsWith(", 'html['")
-    assert.ok(scoped, 'a rule is not scoped by html[ATTR]: ' + line.slice(0, 70))
+    // The scope is `html[ATTR]`, except the one button rule which is scoped by
+    // the plugin's own attribute on the element it creates. Both are attributes
+    // this plugin owns, which is the point of the rule.
+    const scoped =
+      line.startsWith("'html['") ||
+      line.startsWith(", 'html['") ||
+      line.startsWith(", '[data-dsh-sidebar-rail-")
+    assert.ok(scoped, 'a rule is not scoped by an attribute this plugin owns: ' + line.slice(0, 70))
   }
 })
 
@@ -95,6 +101,38 @@ test('the track width travels through a custom property', () => {
 test('the settings card is exported for the aggregator, with its stylesheet', () => {
   assert.ok(source.includes('__settings: { RailCard }'), 'the card must be exported')
   assert.ok(source.includes('__ui: { pluginId: NS'), 'and its stylesheet too')
+})
+
+test('the quick toggle sits beside the shipped collapse button', () => {
+  // The row it goes into is found through the shipped toggle (`[data-sidebar-toggle`
+  // is a stable attribute), never through a class hash, and it must be inserted
+  // before the toggle so the shipped button keeps its familiar position.
+  assert.ok(source.includes("querySelector('[data-sidebar-toggle]')"), 'reached through the shipped button')
+  assert.ok(source.includes("getAttribute('data-window-drag')"), 'and only inside the drag row')
+  assert.ok(source.includes('strip.insertBefore(button, strip.firstElementChild)'), 'inserted first, i.e. left of it')
+})
+
+test('the quick toggle never lets a click drag the window', () => {
+  // The row is a -webkit-app-region drag area; without no-drag the click would
+  // move the window instead of pressing the button.
+  const css = source.slice(source.indexOf('data-dsh-sidebar-rail-rail-button] {'), source.indexOf('data-dsh-sidebar-rail-rail-button] {'))
+  assert.ok(source.includes('-webkit-app-region: no-drag'), 'the button must opt out of window dragging')
+})
+
+test('the quick toggle flips the same flag the settings card writes', () => {
+  // One store, so the button and the card can never disagree.
+  const clickHandler = source.slice(source.indexOf("addEventListener('click'"), source.indexOf('paintRailButton(button)'))
+  assert.ok(clickHandler.includes('readFlags()'), 'it reads the shared flags')
+  assert.ok(clickHandler.includes('writeFlags(next)'), 'and writes them back')
+  assert.ok(clickHandler.includes('next.rail ='), 'flipping rail, nothing else')
+})
+
+test('the button is removed when the plugin goes away', () => {
+  const teardown = source.slice(source.indexOf("return () => {"), source.indexOf("}, NS + ': rail'"))
+  assert.ok(
+    teardown.includes('data-dsh-sidebar-rail-rail-button'),
+    'the teardown query must include the button',
+  )
 })
 
 test('teardown removes the attribute and the nodes it drew', () => {

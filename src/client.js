@@ -165,6 +165,39 @@ window.__ModuleLoader__.load({
       , '  pointer-events: none;'
       , '  transition: opacity .12s;'
       , '}'
+
+      // The quick toggle: a 28px icon button that matches the shipped toggle beside
+      // it. `-webkit-app-region: no-drag` is load-bearing: the row it sits in is a
+      // window-drag area, so without it a click would move the window instead.
+      , '[data-dsh-sidebar-rail-rail-button] {'
+      , '  -webkit-app-region: no-drag;'
+      , '  box-sizing: border-box;'
+      , '  display: inline-flex;'
+      , '  align-items: center;'
+      , '  justify-content: center;'
+      , '  flex: none;'
+      , '  width: 28px;'
+      , '  height: 28px;'
+      , '  padding: 0;'
+      , '  margin-right: 4px;'
+      , '  border: 0;'
+      , '  border-radius: var(--dsw-radius-sm, 4px);'
+      , '  background: transparent;'
+      , '  color: var(--dsw-alias-label-secondary, #61666d);'
+      , '  cursor: pointer;'
+      , '  transition: background-color .12s ease, color .12s ease;'
+      , '}'
+      , '[data-dsh-sidebar-rail-rail-button]:hover {'
+      , '  background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.12));'
+      , '  color: var(--dsw-alias-label-primary, #111);'
+      , '}'
+      , '[data-dsh-sidebar-rail-rail-button]:focus-visible {'
+      , '  outline: 2px solid var(--dsw-focus-ring-color, rgba(76,141,255,.45));'
+      , '  outline-offset: 1px;'
+      , '}'
+      , '[data-dsh-sidebar-rail-rail-button][aria-pressed="true"] {'
+      , '  color: var(--dsw-alias-label-primary, #111);'
+      , '}'
       , 'html[' + ATTR + '="on"]:not([' + TITLES_ATTR + '="off"]) [data-dsh-sidebar-rail-anchor]:hover [data-dsh-sidebar-rail-tip] {'
       , '  opacity: 1;'
       , '}'
@@ -220,6 +253,66 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * The row that holds the shipped collapse toggle.
+     *
+     * On the macOS desktop shell the sidebar draws one 52px flex row above its
+     * content and puts only the collapse button in it. It is found through the
+     * button itself (`[data-sidebar-toggle]`, a shipped stable attribute) and its
+     * parent, which is that row - so no class hash is involved and a shell without
+     * the row simply yields null.
+     */
+    function topStripNode() {
+      const toggle = document.querySelector('[data-sidebar-toggle]')
+      if (toggle === null || toggle.parentElement === null) return null
+      const strip = toggle.parentElement
+      // The shipped row is a drag area; require that so a differently wrapped
+      // toggle cannot make this plugin insert a button into a random container.
+      return strip.getAttribute('data-window-drag') === null ? null : strip
+    }
+
+    /** The one button this plugin draws, created once and reused. */
+    function railButtonNode() {
+      let button = document.querySelector('[data-dsh-sidebar-rail-rail-button]')
+      if (button !== null) return button
+      button = document.createElement('button')
+      button.type = 'button'
+      button.setAttribute('data-dsh-sidebar-rail-rail-button', '')
+      button.setAttribute('role', 'switch')
+      button.addEventListener('click', (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        const current = readFlags()
+        const next = Object.assign({}, current)
+        next.rail = current.rail !== true
+        writeFlags(next)
+      })
+      paintRailButton(button)
+      return button
+    }
+
+    /**
+     * Draw the button's glyph and state.
+     *
+     * The icon is two inline SVG panels: a wide one and a narrow one, switching
+     * with the state, so the button always shows what pressing it will do.
+     */
+    function paintRailButton(button) {
+      const flags = readFlags()
+      const on = flags.rail === true
+      const label = on ? '展开侧栏（关闭窄栏）' : '窄栏模式（把侧栏压成窄条）'
+      button.setAttribute('aria-label', label)
+      button.setAttribute('title', label)
+      button.setAttribute('aria-pressed', on ? 'true' : 'false')
+      const narrow = on
+      button.innerHTML =
+        '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
+        '<rect x="1.5" y="2.5" width="13" height="11" rx="2"/>' +
+        '<line x1="' + (narrow ? '5.5' : '6') + '" y1="2.5" x2="' + (narrow ? '5.5' : '6') + '" y2="13.5"/>' +
+        (narrow ? '<g fill="currentColor" stroke="none"><circle cx="3.5" cy="5.6" r="0.9"/><circle cx="3.5" cy="8" r="0.9"/><circle cx="3.5" cy="10.4" r="0.9"/></g>' : '') +
+        '</svg>'
+    }
+
+    /**
      * The grid that owns the sidebar column.
      *
      * It is the first element under the app root, which is the only structural
@@ -270,6 +363,19 @@ window.__ModuleLoader__.load({
       const frame = frameNode()
       if (frame !== null) {
         if (mark(frame, 'data-dsh-sidebar-rail-frame') === true) changed = true;
+      }
+
+      // The quick toggle lives in the row that holds the shipped collapse button,
+      // immediately to its left. A shell without that row gets no button, rather
+      // than one parked somewhere arbitrary.
+      const strip = topStripNode()
+      if (strip !== null) {
+        const button = railButtonNode()
+        if (button.parentNode !== strip) {
+          strip.insertBefore(button, strip.firstElementChild)
+          changed = true
+        }
+        paintRailButton(button)
       }
       for (const list of bySuffix(found.sidebar, 'panelList')) {
         if (mark(list, 'data-dsh-sidebar-rail-panels') === true) changed = true;
@@ -347,6 +453,8 @@ window.__ModuleLoader__.load({
       if (flags.hoverTitles === true) html.removeAttribute(TITLES_ATTR)
       else html.setAttribute(TITLES_ATTR, 'off')
       html.style.setProperty(TRACK_VAR, RAIL_WIDTH + 'px')
+      const button = document.querySelector('[data-dsh-sidebar-rail-rail-button]')
+      if (button !== null) paintRailButton(button)
     }
 
     // --- the settings card ----------------------------------------------------
@@ -459,7 +567,7 @@ window.__ModuleLoader__.load({
             document.documentElement.removeAttribute(ATTR)
             document.documentElement.removeAttribute(TITLES_ATTR)
             document.documentElement.style.removeProperty(TRACK_VAR)
-            for (const node of document.querySelectorAll('[data-dsh-sidebar-rail-initial],[data-dsh-sidebar-rail-tip]')) {
+            for (const node of document.querySelectorAll('[data-dsh-sidebar-rail-initial],[data-dsh-sidebar-rail-tip],[data-dsh-sidebar-rail-rail-button]')) {
               if (node.parentNode !== null) node.parentNode.removeChild(node)
             }
           }
