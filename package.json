@@ -1,7 +1,7 @@
 {
   "name": "dsh-sidebar-rail",
-  "version": "0.1.0",
-  "description": "把 DSH 左侧栏压成一根窄条：全局入口变图标、会话仍留在栏内，鼠标悬浮看全名。",
+  "version": "0.2.0",
+  "description": "把 DSH 侧栏的面板入口收进一条 40px 图标竖栏，工作区与会话列表留在右侧整列。",
   "type": "module",
   "main": "src/index.js",
   "exports": {

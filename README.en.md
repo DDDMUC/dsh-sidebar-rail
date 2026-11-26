@@ -1,24 +1,46 @@
 # dsh-sidebar-rail
 
-Squash the DSH sidebar into a narrow rail — **and keep the session list in it**.
+Gives the DSH sidebar an icon rail: **panel entries move into a 40px vertical strip, and the
+workspace / session list keeps the whole remaining column.**
 
 [简体中文](README.md) | English
 
 ## What it does
 
-The sidebar column becomes a 64px rail:
-
-- **global entries keep only their glyph** (36x36, centred); hovering reveals the full name outside the rail;
-- **sessions stay inside the rail**: one square per row showing the title's first character, hover reveals the whole title, clicking still opens it;
-- **collapse stays DSH's**: the shipped toggle, shortcuts and the narrow-window drawer behave exactly as before.
+- **Left column, 40px:** every panel entry becomes a 36x36 icon square, one per row, in its
+  own scroll strip; the active one gets an accent bar;
+- **Right column:** brand, new session, workspaces, the session list and the account row —
+  with their width intact, so titles get back the space the icons used to take;
+- hovering an icon shows its panel name through the system tooltip.
 
 Turning the switch off restores the stock sidebar and leaves nothing behind.
 
+## Why not a narrower sidebar
+
+That was tried and it failed. The sidebar column is the first track of the shell grid and
+its width lives in an **inline style** on AppFrame (`gridTemplateColumns`). An outside
+stylesheet cannot reliably shrink that, because React rewrites it on every render. When the
+override missed, the column stayed at 280px while the rules that hide titles had already
+applied, so every session collapsed to a single letter.
+
+So the outer column is left alone and only the shipped scroll box inside the sidebar is
+re-laid out as a `40px | 1fr` grid.
+
+## How the class names are obtained
+
+Every sidebar class is a CSS Module name (`<hash>_<local>`) and the hash changes per build.
+None is written down here; the names are read from the stylesheet DSH injects for itself:
+
+    ```
+    <style data-plugin-css="@deepseek-ai/dsh-client-ui-sidebar/SidebarRoot.module.css">
+    ```
+
+If the tag or any required key is missing, nothing is drawn — a half-applied skin is worse
+than none.
+
 ## Install
 
-```sh
-dsh plugin --profile web add dsh-sidebar-rail
-```
+    dsh plugin --profile web add dsh-sidebar-rail
 
 Restart DSH afterwards.
 
@@ -26,24 +48,11 @@ Restart DSH afterwards.
 
 | Switch | Default | Meaning |
 |---|---|---|
-| Narrow rail | on | off restores the stock sidebar |
-| Hover titles | on | hovering a glyph or a session reveals its full name outside the rail |
+| Icon rail | on | off restores the stock sidebar |
+| Icon titles | on | hovering an icon shows its panel name |
 
-## What it deliberately does not do
-
-- it never edits the shipped React tree — no node is moved, added or removed, only marked;
-- it does not own collapse: the rail is a shape of the *expanded* sidebar;
-- it does not hardcode DSH's CSS-module prefixes. DSH regenerates them per build
-  (`kB3qhq_` on this machine), so the prefix is discovered from the live DOM at boot and
-  only the stable suffixes (`_regionArea`, `_sessionRow`, …) are referenced. Sibling plugins
-  that spelled the prefix into their source are exactly why they stop working on upgrade.
-
-## Known limits
-
-- the rail width is fixed at 64px (36px glyph plus the shipped padding);
-- the sidebar track is a grid column owned by the DSH frame; this plugin overrides one
-  `grid-template-columns` line, targeting it structurally rather than by class hash;
-- drawer mode (windows under 768px) is untouched.
+On the macOS desktop shell there is also a quick toggle in the sidebar top row, just left
+of the shipped collapse button.
 
 ## License
 
