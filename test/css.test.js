@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 const source = readFileSync(fileURLToPath(new URL('../src/client.js', import.meta.url)), 'utf8')
 
 const SHEET = '@deepseek-ai/dsh-client-ui-sidebar/SidebarRoot.module.css'
+const LAYOUT_SHEET = '@deepseek-ai/dsh-client-ui-layout/AppFrame.module.css'
 const KEYS = [
   'root', 'collapsed', 'scrollArea', 'panelList', 'panelRow', 'panelTitle', 'regionArea',
   'panelEntry', 'panelEntryWide', 'footArea', 'footerActions', 'panelEntryActive',
@@ -39,6 +40,9 @@ function run(moduleText, flags) {
       const match = /data-plugin-css="(.+)"\]$/.exec(selector)
       if (match === null) return null
       if (moduleText !== null && match[1] === SHEET) return { textContent: moduleText }
+      if (moduleText !== null && match[1] === LAYOUT_SHEET) {
+        return { textContent: '.' + HASH + '_frame{}.' + HASH + '_sidebarCol{}' }
+      }
       return null
     },
     querySelectorAll: () => [],
