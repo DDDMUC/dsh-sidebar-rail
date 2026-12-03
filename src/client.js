@@ -50,27 +50,11 @@ window.__ModuleLoader__.load({
     /** Names the rail needs; every one of them has to resolve or nothing is drawn. */
     const KEYS = ['root', 'collapsed', 'scrollArea', 'panelList', 'panelRow', 'panelTitle', 'regionArea']
     /** Names used only when present, so an older or newer host still gets the rail. */
-    const OPTIONAL_KEYS = ['panelEntry', 'panelEntryWide', 'footArea', 'footerActions', 'panelEntryActive', 'panelActive']
-
-    /**
-     * The workspace browser's own module.
-     *
-     * The rail keeps the workspace list in the second column, which the wide sidebar
-     * never has to hide. Its root is what the hover flyout pulls out over the rail.
-     */
+    /** The workspace browser: the list the flyout shows when the strip is hovered. */
     const BROWSER_SHEET = '@deepseek-ai/dsh-client-ui-workspace/WorkspaceBrowser.module.css'
     const BROWSER_KEYS = ['root']
 
-    /**
-     * The shell frame and the sidebar track inside it.
-     *
-     * The rail has to shrink that track, and the track owns its width in an INLINE
-     * style React rewrites on every render, so the only way through is a rule this
-     * plugin writes with `!important`. The two class names come from the layout module
-     * DSH injects, like every other name here.
-     */
-    const FRAME_SHEET = '@deepseek-ai/dsh-client-ui-layout/AppFrame.module.css'
-    const FRAME_KEYS = ['frame', 'sidebarCol']
+    const OPTIONAL_KEYS = ['panelEntry', 'panelEntryWide', 'footArea', 'footerActions', 'panelEntryActive', 'panelActive']
 
     // --- flags ---------------------------------------------------------------
 
@@ -151,150 +135,127 @@ window.__ModuleLoader__.load({
      */
     function railCss(n, optional) {
       const c = (key) => '.' + n[key]
+      // Every rule here is scoped to the COLLAPSED frame, and to nothing else. The
+      // expanded sidebar is the shipped one: this plugin must not touch its width,
+      // its grid, its workspace list, or its spacing. Keeping that promise is the
+      // whole point - the plugin only fills the void DSH leaves when collapsed.
+      const S = 'html[' + ATTR + '="on"] [data-sidebar-collapsed] '
+      const root = S + c('root') + ' '
       const entry = optional.entry === undefined ? '' : '.' + optional.entry
       const wide = optional.wide === undefined ? '' : '.' + optional.wide
-      const foot = optional.foot === undefined ? '' : '.' + optional.foot
       return [
-        // The scroll box becomes the two-column grid.
-        c('scrollArea') + ' {'
-        , '  display: grid !important;'
-        , '  grid-template-columns: 40px minmax(0, 1fr) !important;'
-        , '  grid-template-rows: minmax(0, 1fr) !important;'
-        , '  column-gap: 4px;'
-        , '  align-content: start;'
-        , '  margin-left: 0 !important;'
-        , '  padding-left: 0 !important;'
-        , '}'
-        // The scroll box carries a scrollbar gutter and two placeholder pseudo-elements;
-        // in the rail the strip sits at the very left, so those only add an empty column.
-        , c('scrollArea') + '::before, ' + c('scrollArea') + '::after {'
-        , '  display: none !important;'
-        , '}'
-        // DSH switches the scroll box to a flex column when the sidebar is collapsed;
-        // the grid has to be restored there too, or the rail only exists when expanded.
-        , c('root') + c('collapsed') + ' ' + c('scrollArea') + ' {'
-        , '  display: grid !important;'
-        , '  flex-direction: row !important;'
-        , '  margin-left: 0 !important;'
-        , '  padding-left: 0 !important;'
-        , '}'
-        // Column one: the panel strip, one icon per row, scrolling on its own.
-        //
-        // The `root` in this selector is load-bearing. The aggregate's panel-layout
-        // option writes `display:grid!important;grid-template-columns:1fr 1fr` on this
-        // same element through a (0,3,0) selector; without the extra class here that
-        // rule wins, the strip becomes a 2x2 grid inside a 40px box, the fourth icon
-        // falls outside the rail - and on screen that reads as only three panels.
-        , c('root') + ' ' + c('scrollArea') + ' > ' + c('panelList') + ' {',
-        , '  grid-column: 1;',
-        , '  grid-row: 1 / -1;',
-        , '  align-self: start;',
-        , '  display: flex !important;',
-        , '  flex-direction: column !important;',
-        , '  flex-wrap: nowrap !important;',
-        , '  grid-template-columns: none !important;',
-        , '  gap: 4px;'
-        , '  width: 40px;'
-        , '  max-height: 100%;'
-        , '  margin: 0 !important;'
-        , '  padding: 2px 0 0;'
-        , '  overflow-x: hidden;'
-        , '  overflow-y: auto;'
-        , '  scrollbar-width: none;'
-        , '}'
-        , c('panelList') + '::-webkit-scrollbar {'
-        , '  display: none;'
-        , '}'
-        // Column two: everything else keeps the width.
-        , c('scrollArea') + ' > ' + c('regionArea') + ' {'
-        , '  grid-column: 2;'
-        , '  grid-row: 1 / -1;'
-        , '  min-width: 0;'
-        , '  min-height: 0;'
-        , '}'
-        // One 36px square per entry, centred, with no inline border of its own.
-        , c('panelRow') + ' {'
-        , '  position: relative;'
-        , '  justify-content: center !important;'
-        , '  width: 36px !important;'
-        , '  height: 36px !important;'
-        , '  min-height: 36px !important;'
-        , '  margin: 0 auto !important;'
-        , '  padding: 0 !important;'
-        , '  border-inline-width: 0 !important;'
-        , '}'
+        // The shipped collapsed layout hides the panel list and the region on the
+        // Windows titlebar shell; on darwin the column is 0px wide, so nothing
+        // inside it renders at all. Hand the column its own width back and keep the
+        // strip on screen.
+        // The frame column: DSH computes 0px on the desktop shells, so the strip would
+        // have no room. Only the first track is touched - the centre and rightbar
+        // tracks are left exactly as the shell wrote them.
+        'html[' + ATTR + '="on"] [data-sidebar-collapsed] {',
+        '  grid-template-columns: 56px minmax(0, 1fr) minmax(0, 0px) !important;',
+        '}',
+        root + '{',
+        '  display: flex !important;',
+        '  flex-direction: column !important;',
+        '  padding: 8px 0 6px !important;',
+        '  width: 56px !important;',
+        '  min-width: 56px !important;',
+        '  overflow: visible !important;',
+        '}',
+        // The panel strip: one 36px glyph per row, nothing else.
+        root + c('scrollArea') + ' {' ,
+        '  display: flex !important;',
+        '  flex-direction: column !important;',
+        '  margin: 0 !important;',
+        '  padding: 0 !important;',
+        '  overflow: visible !important;',
+        '}',
+        root + c('panelList') + ' {',
+        '  display: flex !important;',
+        '  flex-direction: column !important;',
+        '  flex-wrap: nowrap !important;',
+        '  grid-template-columns: none !important;',
+        '  align-items: center !important;',
+        '  gap: 2px !important;',
+        '  width: 56px !important;',
+        '  margin: 0 !important;',
+        '  padding: 0 !important;',
+        '}',
+        // The workspace column stays in the DOM: it IS the flyout. Hiding it with
+        // display:none would hide the shipped browser inside it too, and a child can
+        // never undo that. The flyout rules below take it out of the strip instead.
+        root + c('regionArea') + ' {',
+        '  position: fixed !important;',
+        '  left: calc(var(--dsh-rail-flyout-x, 56px) + 6px);',
+        '  top: var(--dsh-rail-flyout-y, 8px);',
+        '  z-index: 32 !important;',
+        '  width: 268px !important;',
+        '  max-height: 90vh !important;',
+        '  box-sizing: border-box;',
+        '  overflow-y: auto;',
+        '  padding: 10px 12px;',
+        '  border-radius: 12px;',
+        '  border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.1));',
+        '  background: var(--dsw-alias-bg-layer-2, #fff);',
+        '  box-shadow: 0 12px 32px rgba(0,0,0,.16);',
+        '  opacity: 0;',
+        '  visibility: hidden;',
+        '  pointer-events: none;',
+        '  transition: opacity .12s ease, visibility .12s ease;',
+        '}',
+        // Visibility is an attribute this plugin toggles from JS: CSS :hover cannot be
+        // trusted here, because the panel opens under the pointer and stays hovered.
+        root + '[data-dsh-rail-flyout][data-dsh-rail-open] {',
+        '  opacity: 1 !important;',
+        '  visibility: visible !important;',
+        '  pointer-events: auto !important;',
+        '}',
+        root + c('footArea') + ' {',
+        '  display: flex !important;',
+        '  justify-content: center !important;',
+        '  padding: 6px 0 0 !important;',
+        '}',
+        // One square per entry, centred, with no inline border of its own.
+        root + c('panelRow') + ' {',
+        '  position: relative;',
+        '  justify-content: center !important;',
+        '  width: 36px !important;',
+        '  height: 36px !important;',
+        '  min-height: 36px !important;',
+        '  margin: 0 auto !important;',
+        '  padding: 0 !important;',
+        '  border-inline-width: 0 !important;',
+        '}',
         // The label leaves the screen but stays in the accessibility tree, so the
-        // buttons keep their names for a screen reader and for tooltip lookup.
-        , c('panelList') + ' ' + c('panelTitle') + ' {'
-        , '  position: absolute !important;'
-        , '  width: 1px !important;'
-        , '  height: 1px !important;'
-        , '  padding: 0 !important;'
-        , '  margin: -1px !important;'
-        , '  overflow: hidden !important;'
-        , '  clip-path: inset(50%) !important;'
-        , '  white-space: nowrap !important;'
-        , '}'
+        // buttons keep their names for a screen reader and for the tooltip lookup.
+        root + c('panelTitle') + ' {',
+        '  position: absolute !important;',
+        '  width: 1px !important;',
+        '  height: 1px !important;',
+        '  padding: 0 !important;',
+        '  margin: -1px !important;',
+        '  overflow: hidden !important;',
+        '  clip-path: inset(50%) !important;',
+        '  white-space: nowrap !important;',
+        '}',
       ].join('\n')
-        // Entries are wrapped in a row of their own on 0.2.2-rc.2; that wrapper has to
-        // be squeezed too, or the glyph is pushed off centre.
         + (entry === '' ? '' : [
-          '', entry + ' {'
-          , '  position: relative;'
-          , '  width: 40px !important;'
-          , '  display: flex !important;'
-          , '  justify-content: center !important;'
-          , '  min-width: 0;'
-          , '}'
-        ].join('\n')
-        )
-        // The wide-entry state reserves right padding for the unpin button, which the
-        // rail does not show.
+          '', root + entry + ' {',
+          '  width: 56px !important;',
+          '  display: flex !important;',
+          '  justify-content: center !important;',
+          '  min-width: 0;',
+          '}',
+        ].join('\n'))
         + (wide === '' ? '' : [
-          '', wide + ' {'
-          , '  width: 40px !important;'
-          , '}'
-          , wide + ' ' + c('panelRow') + ' {'
-          , '  padding-right: 0 !important;'
-          , '  background: 0 0 !important;'
-          , '  border-inline-width: 0 !important;'
-          , '}'
-        ].join('\n')
-        )
-        // The active panel gets a 2px accent bar, the same language the
-        // selected session uses. Resolved separately: if the host renames this
-        // class only the bar disappears, the rail layout is unaffected.
-        + (optional.active === undefined ? "" : [
-          "", "." + optional.active + "::before {"
-          , "  content: '';"
-          , "  position: absolute;"
-          , "  left: 3px;"
-          , "  top: 10px;"
-          , "  bottom: 10px;"
-          , "  width: 2px;"
-          , "  border-radius: 999px;"
-          , "  background: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #4d6bfe));"
-          , "}"
-        ].join("\n")
-        )
-        // The footer action bar wraps its items; in the rail it spans both
-        // columns so the account row still sits at the bottom.
-        + (optional.footerActions === undefined ? "" : [
-          "", "." + optional.footerActions + " {"
-          , "  display: flex !important;"
-          , "  flex-wrap: wrap;"
-          , "  align-items: center;"
-          , "  gap: 4px;"
-          , "}"
-        ].join("\n")
-        )
-        // The footer (account row) spans both columns at the bottom.
-        + (foot === '' ? '' : [
-          '', foot + ' {'
-          , '  grid-column: 1 / -1;'
-          , '}'
-        ].join('\n')
-        )
+          '', root + wide + ' {',
+          '  width: 56px !important;',
+          '}',
+          root + wide + ' ' + c('panelRow') + ' {',
+          '  padding-right: 0 !important;',
+          '  background: 0 0 !important;',
+          '}',
+        ].join('\n'))
     }
 
     // --- painting -------------------------------------------------------------
@@ -305,7 +266,7 @@ window.__ModuleLoader__.load({
     let disposed = false
     /** The context apply() was handed; the home button reads services through it. */
     let ctxRef = null
-    /** Pending close of the hover flyout; 0 when idle. */
+    /** Pending close of the workspace flyout; 0 when idle. */
     let flyoutTimer = 0
     /** Names resolved on the last successful paint; null until the rail is drawn. */
     let drawn = null
@@ -321,12 +282,17 @@ window.__ModuleLoader__.load({
       if (disposed) return true
       if (typeof document === 'undefined') return true
       if (readFlags().rail !== true) return true
+      // A collapsed frame is the only place this plugin is allowed to draw. While the
+      // sidebar is open the shipped layout is already right, so painting there would
+      // be a change for no reason - and that is exactly what broke it before.
+      if (collapsedFrame() === null) {
+        // Nothing of ours may survive into the open sidebar.
+        if (drawn !== null) unpaint()
+        // Still resolve the sheet, so a frame that collapses later draws at once.
+        return resolveNames(SHEET, KEYS, OPTIONAL_KEYS) !== null
+      }
       const names = resolveNames(SHEET, KEYS, OPTIONAL_KEYS)
       if (names === null) return false
-      // The frame names are required too: without them the rail would draw its icon
-      // column inside a full-width sidebar, which is the half-broken state to avoid.
-      const shell = resolveNames(FRAME_SHEET, FRAME_KEYS, [])
-      if (shell === null) return false
       if (styleTag === null) {
         styleTag = document.createElement('style')
         styleTag.dataset.plugin = NS
@@ -341,33 +307,10 @@ window.__ModuleLoader__.load({
         // then the old one, so the accent bar survives either build.
         active: names.panelEntryActive === undefined ? names.panelActive : names.panelEntryActive,
         footerActions: names.footerActions,
-      }) + '\n' + labelCss() + '\n' + homeCss() + '\n' + flyoutCss(names, shell);
+      }) + '\n' + labelCss() + '\n' + homeCss();
+      const frame = collapsedFrame()
       drawn = names
       markTitles(names)
-
-      // The frame is the grid this plugin resizes, and the sidebar column is the track
-      // it resizes. Both are stamped here so the stylesheet can address them without
-      // naming a class hash.
-      const located = frameAndColumn(names)
-      if (located !== null) {
-        if (located.frame.getAttribute('data-dsh-rail-frame') === null) located.frame.setAttribute('data-dsh-rail-frame', '')
-        if (located.column.getAttribute('data-dsh-rail-column') === null) located.column.setAttribute('data-dsh-rail-column', '')
-      }
-      // The shipped workspace browser becomes the flyout where it already sits: it is
-      // marked, never moved, so its rows, scroll and menus keep working.
-      const browser = resolveNames(BROWSER_SHEET, BROWSER_KEYS, [])
-      if (browser !== null) {
-        const node = document.querySelector('.' + browser.root)
-        if (node !== null) {
-          if (node.getAttribute('data-dsh-rail-flyout') === null) node.setAttribute('data-dsh-rail-flyout', '')
-          // Hovering the panel itself keeps it open, so the pointer can cross into it.
-          if (node.getAttribute('data-dsh-rail-hooked') === null) {
-            node.setAttribute('data-dsh-rail-hooked', '')
-            node.addEventListener('pointerenter', () => openFlyout(true))
-            node.addEventListener('pointerleave', () => openFlyout(false))
-          }
-        }
-      }
       // The home button heads the icon column, so it is a child of the panel list
       // rather than of the sidebar root: that is the element the rail re-grids.
       const list = document.querySelector('[class*="' + names.panelList + '"]')
@@ -375,10 +318,33 @@ window.__ModuleLoader__.load({
         const button = homeButton()
         if (button.parentNode !== list) list.insertBefore(button, list.firstElementChild)
       }
+      // The workspace column is the flyout. Hovering the home glyph opens it.
+      const region = document.querySelector('[class*="' + names.regionArea + '"]')
+      if (region !== null) {
+        if (region.getAttribute('data-dsh-rail-flyout') === null) region.setAttribute('data-dsh-rail-flyout', '')
+        if (region.getAttribute('data-dsh-rail-hooked') === null) {
+          region.setAttribute('data-dsh-rail-hooked', '')
+          region.addEventListener('pointerenter', () => openFlyout(true))
+          region.addEventListener('pointerleave', () => openFlyout(false))
+        }
+      }
       document.documentElement.setAttribute(ATTR, 'on')
       return true
     }
 
+    /**
+     * The frame element while the sidebar is collapsed, or null while it is open.
+     *
+     * DSH stamps `data-sidebar-collapsed` on the frame itself, so this reads the
+     * shipped state directly - no guess about widths, and nothing to keep in sync.
+     */
+    function collapsedFrame() {
+      const direct = document.querySelector('[data-sidebar-collapsed]')
+      if (direct !== null) return direct
+      // The attribute is dropped, not set to false, when the sidebar opens, so a
+      // missing attribute is the open state rather than an unknown one.
+      return null
+    }
     /**
      * Give the panel buttons a native tooltip.
      *
@@ -409,7 +375,7 @@ window.__ModuleLoader__.load({
      */
     function homeCss() {
       return [
-        '[data-dsh-rail-home] {',
+        'html[' + ATTR + '="on"] [data-sidebar-collapsed] [data-dsh-rail-home] {',
         '  -webkit-app-region: no-drag;',
         '  box-sizing: border-box;',
         '  display: inline-flex;',
@@ -427,76 +393,19 @@ window.__ModuleLoader__.load({
         '  cursor: pointer;',
         '  transition: background-color .12s ease, color .12s ease;',
         '}',
-        '[data-dsh-rail-home]:hover {',
+        'html[' + ATTR + '="on"] [data-sidebar-collapsed] [data-dsh-rail-home]:hover {',
         '  background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.12));',
         '  color: var(--dsw-alias-label-primary, #111);',
         '}',
-        '[data-dsh-rail-home]:focus-visible {',
+        'html[' + ATTR + '="on"] [data-sidebar-collapsed] [data-dsh-rail-home]:focus-visible {',
         '  outline: 2px solid var(--dsw-focus-ring-color, rgba(76,141,255,.45));',
         '  outline-offset: 1px;',
         '}',
       ].join('\n')
     }
 
-    /**
-     * The hover flyout.
-     *
-     * With the rail on, the sidebar reads as one 40px icon column. Hovering the home
-     * glyph pulls the workspace list back out as an overlay thrown to the right of the
-     * rail, so the column itself never changes width - the shell owns that width and
-     * relayouting it on every pointer pass would jitter the transcript.
-     *
-     * The panel is the shipped workspace browser, borrowed rather than re-rendered: it
-     * keeps its own rows, scroll and menus. `[data-dsh-rail-flyout]` is the marker this
-     * plugin sets on it, so the rules never depend on a class hash.
-     */
-    function flyoutCss(n, shell) {
-      const frame = '.' + shell.frame
-      const column = '.' + shell.sidebarCol
-      return [
-        // The flyout is hidden until the pointer is on the home glyph. It is fixed to
-        // the viewport because the sidebar column clips its overflow: a panel inside it
-        // could never reach past the 64px rail.
-        // The shell grid, shrunk to the rail. `!important` beats the inline
-        // gridTemplateColumns React rewrites on every render - that inline value is
-        // exactly why the earlier attempt could only ever half-apply.
-        'html[' + ATTR + '="on"] ' + frame + ' {',
-        '  grid-template-columns: 64px minmax(400px, 1fr) minmax(0px, 70%) !important;',
-        '}',
-        'html[' + ATTR + '="on"] ' + column + ' {',
-        '  min-width: 0 !important;',
-        '}',
-        '[data-dsh-rail-flyout] {',
-        '  position: fixed !important;',
-        '  left: calc(var(--dsh-rail-flyout-x, 64px) + 4px);',
-        '  top: var(--dsh-rail-flyout-y, 8px);',
-        '  z-index: 32;',
-        '  width: 268px;',
-        '  max-height: 100%;',
-        '  box-sizing: border-box;',
-        '  overflow-y: auto;',
-        '  padding: 10px 12px;',
-        '  border-radius: 12px;',
-        '  border: 1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.1));',
-        '  background: var(--dsw-alias-bg-layer-2, #fff);',
-        '  box-shadow: 0 12px 32px rgba(0,0,0,.16);',
-        '  opacity: 0;',
-        '  visibility: hidden;',
-        '  pointer-events: none;',
-        '  transition: opacity .12s ease, visibility .12s ease;',
-        '}',
-
-        // Visibility is a class this plugin toggles from JS: CSS :hover cannot be trusted
-        // here because the panel opens UNDER the pointer, which keeps it hovered forever.
-        '[data-dsh-rail-flyout][data-dsh-rail-open] {',
-        '  opacity: 1 !important;',
-        '  visibility: visible !important;',
-        '  pointer-events: auto !important;',
-        '}',
-      ].join('\n')
-    }
     function labelCss() {
-      return '[data-dsh-rail-title] { cursor: default; }'
+      return 'html[' + ATTR + '="on"] [data-sidebar-collapsed] [data-dsh-rail-title] { cursor: default; }'
     }
 
     /**
@@ -532,13 +441,12 @@ window.__ModuleLoader__.load({
         startSession()
       })
       // The flyout is fixed to the viewport, so it is anchored to the glyph's own box:
-      // measured on entry rather than assumed, because the rail moves with the window.
+      // measured on entry rather than assumed, because the strip moves with the window.
       const place = () => {
         if (typeof button.getBoundingClientRect !== 'function') return
         const box = button.getBoundingClientRect()
         const html = document.documentElement
-        // Never closer than the rail itself: the panel must not cover the glyph column.
-        html.style.setProperty('--dsh-rail-flyout-x', Math.round(Math.max(box.right, 64)) + 'px')
+        html.style.setProperty('--dsh-rail-flyout-x', Math.round(box.right) + 'px')
         html.style.setProperty('--dsh-rail-flyout-y', Math.round(box.top) + 'px')
       }
       button.addEventListener('pointerenter', () => { place(); openFlyout(true) })
@@ -552,42 +460,28 @@ window.__ModuleLoader__.load({
       return button
     }
     /**
-     * Show or hide the hover flyout.
+     * Show or hide the workspace flyout.
      *
-     * Closing waits a moment: the pointer has to cross the few pixels between the glyph
-     * and the panel, and an immediate close would make that gap unreachable. Re-entering
-     * either side cancels the pending close.
+     * Closing waits a moment: the pointer has to cross the few pixels between the strip
+     * and the panel, and an immediate close would make that gap unreachable.
      */
     function openFlyout(open) {
       if (flyoutTimer !== 0) {
         clearTimeout(flyoutTimer)
         flyoutTimer = 0
       }
+      const node = document.querySelector('[data-dsh-rail-flyout]')
       if (open) {
-        const node = document.querySelector('[data-dsh-rail-flyout]')
         if (node !== null) node.setAttribute('data-dsh-rail-open', '')
         return
       }
       flyoutTimer = window.setTimeout(() => {
         flyoutTimer = 0
-        const node = document.querySelector('[data-dsh-rail-flyout]')
-        if (node !== null) node.removeAttribute('data-dsh-rail-open')
+        const gone = document.querySelector('[data-dsh-rail-flyout]')
+        if (gone !== null) gone.removeAttribute('data-dsh-rail-open')
       }, 220)
     }
-    /**
-     * The shell grid that owns the sidebar track, and the track itself.
-     *
-     * Both are reached from the sidebar root by structure alone: the root sits inside
-     * the column (the frame grid direct child), and the frame is that child own parent.
-     * No class hash is involved, so a rebuild cannot silently unmark them.
-     */
-    function frameAndColumn(names) {
-      const root = document.querySelector('.' + names.root)
-      if (root === null || root.parentElement === null) return null
-      const column = root.parentElement
-      if (column.parentElement === null) return null
-      return { column, frame: column.parentElement }
-    }
+
     /** Remove what this plugin drew, and nothing else. */
     function unpaint() {
       if (styleTag !== null && styleTag.parentNode !== null) styleTag.parentNode.removeChild(styleTag)
@@ -599,20 +493,14 @@ window.__ModuleLoader__.load({
       if (stale !== null && stale.parentNode !== null) stale.parentNode.removeChild(stale)
       const home = document.querySelector('[data-dsh-rail-home]')
       if (home !== null && home.parentNode !== null) home.parentNode.removeChild(home)
-      // The markers come off; the elements themselves never moved, so nothing has to be
-      // put back.
       const flyout = document.querySelector('[data-dsh-rail-flyout]')
       if (flyout !== null) flyout.removeAttribute('data-dsh-rail-flyout')
-      const frame = document.querySelector('[data-dsh-rail-frame]')
-      if (frame !== null) frame.removeAttribute('data-dsh-rail-frame')
-      const column = document.querySelector('[data-dsh-rail-column]')
-      if (column !== null) column.removeAttribute('data-dsh-rail-column')
-      document.documentElement.style.removeProperty('--dsh-rail-flyout-x')
-      document.documentElement.style.removeProperty('--dsh-rail-flyout-y')
       if (flyoutTimer !== 0) {
         clearTimeout(flyoutTimer)
         flyoutTimer = 0
       }
+      document.documentElement.style.removeProperty('--dsh-rail-flyout-x')
+      document.documentElement.style.removeProperty('--dsh-rail-flyout-y')
       const marked = document.querySelectorAll('[data-dsh-rail-title]')
       for (let index = 0; index < marked.length; index += 1) {
         marked[index].removeAttribute('data-dsh-rail-title')

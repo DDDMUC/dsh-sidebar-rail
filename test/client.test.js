@@ -44,24 +44,15 @@ test('a missing key draws nothing instead of half a skin', () => {
   assert.ok(source.includes('if (names === null) return false'), 'and paint must not draw')
 })
 
-test('the grid is declared on the scroll box, not on the sidebar root', () => {
-  // The root is a flex column: a grid declared there is ignored by flex layout and
-  // shows up as icons stacked the whole way down. The shipped scroll box is the
-  // element that can actually take a grid.
-  assert.ok(source.includes("'scrollArea'"), 'the scroll box is the target')
-  assert.ok(source.includes("display: grid !important"), 'the grid must win over the shipped flex')
-  const railBlock = source.slice(source.indexOf('function railCss'), source.indexOf('function paint'))
-  assert.ok(railBlock.includes("c('scrollArea') + ' {'"), 'the grid rule must name the scroll box')
-  assert.ok(
-    railBlock.includes('grid-template-columns: 40px minmax(0, 1fr) !important'),
-    'two columns: a 40px strip and the rest',
-  )
-})
-
-test('the collapsed state is restored too', () => {
-  // DSH switches the scroll box to a flex column when collapsed; without this rule
-  // the rail would only exist while the sidebar is expanded.
-  assert.ok(source.includes("c('root') + c('collapsed') + ' ' + c('scrollArea')"), 'the collapsed path must be re-gridded')
+test('the strip layout is scoped to the collapsed frame', () => {
+  // The plugin's job is the collapsed strip only. While the sidebar is open DSH
+  // already lays it out correctly, and a previous build that changed it there broke
+  // the open sidebar completely - so the scope is not a detail, it is the contract.
+  const railBlock = source.slice(source.indexOf('function railCss'), source.indexOf('// --- painting'))
+  assert.ok(railBlock.includes('[data-sidebar-collapsed]'), 'every rule keys off the shipped marker')
+  assert.ok(railBlock.includes('grid-template-columns: 56px'), 'the strip gets its own track back')
+  assert.ok(railBlock.includes("c('panelList')"), 'the icon strip is the panel list')
+  assert.ok(railBlock.includes("c('regionArea')"), 'and the workspace column leaves it')
 })
 
 test('the panel label stays in the accessibility tree', () => {
