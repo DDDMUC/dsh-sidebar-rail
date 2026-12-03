@@ -51,8 +51,8 @@ Restart DSH afterwards.
 | Icon rail | on | off restores the stock sidebar |
 | Icon titles | on | hovering an icon shows its panel name |
 
-On the macOS desktop shell there is also a quick toggle in the sidebar top row, just left
-of the shipped collapse button.
+The rail is switched on the plugin page (or in the 左栏管理 page when the aggregate is
+installed).
 
 ## License
 

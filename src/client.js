@@ -38,7 +38,9 @@ window.__ModuleLoader__.load({
     const h = React.createElement
 
     const NS = 'dsh-sidebar-rail'
-        // The key is versioned because the previous build shipped a different meaning ofconst STORE_KEY = 'dsh-sidebar-rail:flags:v2'
+    // The key is versioned: the previous build gave the same name a different
+    // meaning, and reading that value would carry a wrong state into this build.
+    const STORE_KEY = 'dsh-sidebar-rail:flags:v2'
     const DEFAULT_FLAGS = { rail: true, hoverTitles: true }
     const ATTR = 'data-dsh-rail'
     const STYLE_ID = 'dsh-sidebar-rail/rail.css'
@@ -48,7 +50,7 @@ window.__ModuleLoader__.load({
     /** Names the rail needs; every one of them has to resolve or nothing is drawn. */
     const KEYS = ['root', 'collapsed', 'scrollArea', 'panelList', 'panelRow', 'panelTitle', 'regionArea']
     /** Names used only when present, so an older or newer host still gets the rail. */
-    const OPTIONAL_KEYS = ['panelEntry', 'panelEntryWide', 'footArea']
+    const OPTIONAL_KEYS = ['panelEntry', 'panelEntryWide', 'footArea', 'footerActions', 'panelEntryActive', 'panelActive']
 
     // --- flags ---------------------------------------------------------------
 
@@ -231,6 +233,33 @@ window.__ModuleLoader__.load({
           , '}'
         ].join('\n')
         )
+        // The active panel gets a 2px accent bar, the same language the
+        // selected session uses. Resolved separately: if the host renames this
+        // class only the bar disappears, the rail layout is unaffected.
+        + (optional.active === undefined ? "" : [
+          "", "." + optional.active + "::before {"
+          , "  content: '';"
+          , "  position: absolute;"
+          , "  left: 3px;"
+          , "  top: 10px;"
+          , "  bottom: 10px;"
+          , "  width: 2px;"
+          , "  border-radius: 999px;"
+          , "  background: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #4d6bfe));"
+          , "}"
+        ].join("\n")
+        )
+        // The footer action bar wraps its items; in the rail it spans both
+        // columns so the account row still sits at the bottom.
+        + (optional.footerActions === undefined ? "" : [
+          "", "." + optional.footerActions + " {"
+          , "  display: flex !important;"
+          , "  flex-wrap: wrap;"
+          , "  align-items: center;"
+          , "  gap: 4px;"
+          , "}"
+        ].join("\n")
+        )
         // The footer (account row) spans both columns at the bottom.
         + (foot === '' ? '' : [
           '', foot + ' {'
@@ -272,14 +301,12 @@ window.__ModuleLoader__.load({
         entry: names.panelEntry,
         wide: names.panelEntryWide,
         foot: names.footArea,
-      }) + '\n' + labelCss() + '\n' + buttonCss();
+        // DSH renamed the active-panel class in 0.2.2-rc.2; try the new name first,
+        // then the old one, so the accent bar survives either build.
+        active: names.panelEntryActive === undefined ? names.panelActive : names.panelEntryActive,
+        footerActions: names.footerActions,
+      }) + '\n' + labelCss();
       drawn = names
-      const strip = topStripNode()
-      if (strip !== null) {
-        const button = railButton()
-        if (button.parentNode !== strip) strip.insertBefore(button, strip.firstElementChild)
-        paintButton(button)
-      }
       markTitles(names)
       document.documentElement.setAttribute(ATTR, 'on')
       return true
@@ -306,101 +333,6 @@ window.__ModuleLoader__.load({
         row.setAttribute('title', label)
       }
     }
-
-    /**
-     * The quick toggle, drawn beside DSH own collapse button.
-     *
-     * `-webkit-app-region: no-drag` is load-bearing: the row it sits in is a window
-     * drag area, so without it a click would move the window instead of flipping the
-     * rail.
-     */
-    function buttonCss() {
-      return [
-        '[data-dsh-rail-button] {'
-        , '  -webkit-app-region: no-drag;'
-        , '  box-sizing: border-box;'
-        , '  display: inline-flex;'
-        , '  align-items: center;'
-        , '  justify-content: center;'
-        , '  flex: none;'
-        , '  width: 28px;'
-        , '  height: 28px;'
-        , '  padding: 0;'
-        , '  margin-right: 4px;'
-        , '  border: 0;'
-        , '  border-radius: var(--dsw-radius-sm, 4px);'
-        , '  background: transparent;'
-        , '  color: var(--dsw-alias-label-secondary, #61666d);'
-        , '  cursor: pointer;'
-        , '  transition: background-color .12s ease, color .12s ease;'
-        , '}'
-        , '[data-dsh-rail-button]:hover {'
-        , '  background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.12));'
-        , '  color: var(--dsw-alias-label-primary, #111);'
-        , '}'
-        , '[data-dsh-rail-button]:focus-visible {'
-        , '  outline: 2px solid var(--dsw-focus-ring-color, rgba(76,141,255,.45));'
-        , '  outline-offset: 1px;'
-        , '}'
-      ].join('\\n')
-    }
-
-    /** The one rule the rail adds on top of the grid: nothing, kept for symmetry. */
-    /**
-     * The row that holds the shipped collapse toggle.
-     *
-     * Found through the toggle itself (`[data-sidebar-toggle]`, a shipped stable
-     * attribute) and its parent, which is that row - no class hash involved. A shell
-     * without the row yields null, and then no button is drawn at all rather than
-     * one parked somewhere arbitrary.
-     */
-    function topStripNode() {
-      const toggle = document.querySelector('[data-sidebar-toggle]')
-      if (toggle === null || toggle.parentElement === null) return null
-      const strip = toggle.parentElement
-      return strip.getAttribute('data-window-drag') === null ? null : strip
-    }
-
-    /** The button, created once and then reused. */
-    function railButton() {
-      let button = document.querySelector('[data-dsh-rail-button]')
-      if (button !== null) return button
-      button = document.createElement('button')
-      button.type = 'button'
-      button.setAttribute('data-dsh-rail-button', '')
-      button.setAttribute('role', 'switch')
-      button.addEventListener('click', (event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        const current = readFlags()
-        const next = Object.assign({}, current)
-        next.rail = current.rail !== true
-        writeFlags(next)
-      })
-      paintButton(button)
-      return button
-    }
-
-    /**
-     * Draw the glyph and the state.
-     *
-     * Two inline panels - a narrow one and a wide one - switch with the state, so
-     * the button always shows what pressing it will do.
-     */
-    function paintButton(button) {
-      const on = readFlags().rail === true
-      const label = on ? '\u5c55\u5f00\u4fa7\u680f\uff08\u5173\u6389\u7a84\u680f\uff09' : '\u5c55\u5f00\u56fe\u6807\u7a84\u680f'
-      button.setAttribute('aria-label', label)
-      button.setAttribute('title', label)
-      button.setAttribute('aria-pressed', on ? 'true' : 'false')
-      const x = on ? '5.5' : '6'
-      button.innerHTML =
-        '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">' +
-        '<rect x="1.5" y="2.5" width="13" height="11" rx="2"/>' +
-        '<line x1="' + x + '" y1="2.5" x2="' + x + '" y2="13.5"/>' +
-        (on ? '<g fill="currentColor" stroke="none"><circle cx="3.5" cy="5.6" r="0.9"/><circle cx="3.5" cy="8" r="0.9"/><circle cx="3.5" cy="10.4" r="0.9"/></g>' : '') +
-        '</svg>'
-    }
     function labelCss() {
       return '[data-dsh-rail-title] { cursor: default; }'
     }
@@ -410,8 +342,10 @@ window.__ModuleLoader__.load({
       if (styleTag !== null && styleTag.parentNode !== null) styleTag.parentNode.removeChild(styleTag)
       styleTag = null
       document.documentElement.removeAttribute(ATTR)
-      const button = document.querySelector('[data-dsh-rail-button]')
-      if (button !== null && button.parentNode !== null) button.parentNode.removeChild(button)
+      // Older builds drew a quick toggle beside the shipped collapse button; removing
+      // it here clears one left behind by a page that was never reloaded.
+      const stale = document.querySelector('[data-dsh-rail-button]')
+      if (stale !== null && stale.parentNode !== null) stale.parentNode.removeChild(stale)
       const marked = document.querySelectorAll('[data-dsh-rail-title]')
       for (let index = 0; index < marked.length; index += 1) {
         marked[index].removeAttribute('data-dsh-rail-title')
