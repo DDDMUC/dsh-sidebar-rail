@@ -179,12 +179,20 @@ window.__ModuleLoader__.load({
         , '  padding-left: 0 !important;'
         , '}'
         // Column one: the panel strip, one icon per row, scrolling on its own.
-        , c('scrollArea') + ' > ' + c('panelList') + ' {'
-        , '  grid-column: 1;'
-        , '  grid-row: 1 / -1;'
-        , '  align-self: start;'
-        , '  display: flex !important;'
-        , '  flex-direction: column;'
+        //
+        // The `root` in this selector is load-bearing. The aggregate's panel-layout
+        // option writes `display:grid!important;grid-template-columns:1fr 1fr` on this
+        // same element through a (0,3,0) selector; without the extra class here that
+        // rule wins, the strip becomes a 2x2 grid inside a 40px box, the fourth icon
+        // falls outside the rail - and on screen that reads as only three panels.
+        , c('root') + ' ' + c('scrollArea') + ' > ' + c('panelList') + ' {',
+        , '  grid-column: 1;',
+        , '  grid-row: 1 / -1;',
+        , '  align-self: start;',
+        , '  display: flex !important;',
+        , '  flex-direction: column !important;',
+        , '  flex-wrap: nowrap !important;',
+        , '  grid-template-columns: none !important;',
         , '  gap: 4px;'
         , '  width: 40px;'
         , '  max-height: 100%;'
