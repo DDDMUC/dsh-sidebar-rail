@@ -12,6 +12,7 @@ workspace / session list keeps the whole remaining column.**
 - **Right column:** brand, new session, workspaces, the session list and the account row —
   with their width intact, so titles get back the space the icons used to take;
 - hovering an icon shows its panel name through the system tooltip.
+- a home (new session) button heads the icon column, doing the same thing as the shipped New session entry.
 
 Turning the switch off restores the stock sidebar and leaves nothing behind.
 

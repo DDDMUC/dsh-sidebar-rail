@@ -275,6 +275,8 @@ window.__ModuleLoader__.load({
     let observer = null
     let timer = 0
     let disposed = false
+    /** The context apply() was handed; the home button reads services through it. */
+    let ctxRef = null
     /** Names resolved on the last successful paint; null until the rail is drawn. */
     let drawn = null
 
@@ -305,9 +307,16 @@ window.__ModuleLoader__.load({
         // then the old one, so the accent bar survives either build.
         active: names.panelEntryActive === undefined ? names.panelActive : names.panelEntryActive,
         footerActions: names.footerActions,
-      }) + '\n' + labelCss();
+      }) + '\n' + labelCss() + '\n' + homeCss();
       drawn = names
       markTitles(names)
+      // The home button heads the icon column, so it is a child of the panel list
+      // rather than of the sidebar root: that is the element the rail re-grids.
+      const list = document.querySelector('[class*="' + names.panelList + '"]')
+      if (list !== null) {
+        const button = homeButton()
+        if (button.parentNode !== list) list.insertBefore(button, list.firstElementChild)
+      }
       document.documentElement.setAttribute(ATTR, 'on')
       return true
     }
@@ -333,10 +342,87 @@ window.__ModuleLoader__.load({
         row.setAttribute('title', label)
       }
     }
+    /**
+     * The home button that sits at the head of the icon column.
+     *
+     * Shown only while the rail is on, because in the wide sidebar the brand row
+     * already has a New-session button and a second entry would be noise. It is
+     * 36px like every panel row so the column reads as one list.
+     */
+    function homeCss() {
+      return [
+        '[data-dsh-rail-home] {',
+        '  -webkit-app-region: no-drag;',
+        '  box-sizing: border-box;',
+        '  display: inline-flex;',
+        '  align-items: center;',
+        '  justify-content: center;',
+        '  flex: none;',
+        '  width: 36px;',
+        '  height: 36px;',
+        '  margin: 0 auto 4px;',
+        '  padding: 0;',
+        '  border: 0;',
+        '  border-radius: var(--dsw-radius-md, 8px);',
+        '  background: transparent;',
+        '  color: var(--dsw-alias-label-secondary, #61666d);',
+        '  cursor: pointer;',
+        '  transition: background-color .12s ease, color .12s ease;',
+        '}',
+        '[data-dsh-rail-home]:hover {',
+        '  background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.12));',
+        '  color: var(--dsw-alias-label-primary, #111);',
+        '}',
+        '[data-dsh-rail-home]:focus-visible {',
+        '  outline: 2px solid var(--dsw-focus-ring-color, rgba(76,141,255,.45));',
+        '  outline-offset: 1px;',
+        '}',
+      ].join('\n')
+    }
+
     function labelCss() {
       return '[data-dsh-rail-title] { cursor: default; }'
     }
 
+    /**
+     * Start a new session, the same call the shipped New-session button makes.
+     *
+     * Reached through the layout/workspace services this plugin already depends on,
+     * so no URL is assembled by hand and no shipped button has to be located in the
+     * DOM - a second copy of the entry would drift the moment the shipped one changes.
+     */
+    function startSession() {
+      if (typeof ctxRef !== 'undefined' && ctxRef !== null) {
+        const workspace = typeof ctxRef.get === 'function' ? ctxRef.get('uiWorkspace') : undefined
+        if (workspace !== undefined && workspace !== null && typeof workspace.startSession === 'function') {
+          workspace.startSession()
+          return true
+        }
+      }
+      return false
+    }
+
+    /** The button, created once and then reused. */
+    function homeButton() {
+      let button = document.querySelector('[data-dsh-rail-home]')
+      if (button !== null) return button
+      button = document.createElement('button')
+      button.type = 'button'
+      button.setAttribute('data-dsh-rail-home', '')
+      button.setAttribute('title', '新会话')
+      button.setAttribute('aria-label', '新会话')
+      button.addEventListener('click', (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        startSession()
+      })
+      button.innerHTML =
+        '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M3 10.5 12 3l9 7.5"/>' +
+        '<path d="M5.5 9.5V20h13V9.5"/>' +
+        '</svg>'
+      return button
+    }
     /** Remove what this plugin drew, and nothing else. */
     function unpaint() {
       if (styleTag !== null && styleTag.parentNode !== null) styleTag.parentNode.removeChild(styleTag)
@@ -346,6 +432,8 @@ window.__ModuleLoader__.load({
       // it here clears one left behind by a page that was never reloaded.
       const stale = document.querySelector('[data-dsh-rail-button]')
       if (stale !== null && stale.parentNode !== null) stale.parentNode.removeChild(stale)
+      const home = document.querySelector('[data-dsh-rail-home]')
+      if (home !== null && home.parentNode !== null) home.parentNode.removeChild(home)
       const marked = document.querySelectorAll('[data-dsh-rail-title]')
       for (let index = 0; index < marked.length; index += 1) {
         marked[index].removeAttribute('data-dsh-rail-title')
@@ -430,10 +518,13 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots'],
+      // `uiWorkspace` is what the home button calls to start a session; the rail itself
+      // does not need it, so a build without the service still draws the rail.
+      inject: ['slots', 'uiWorkspace'],
       __settings: { RailCard },
       __ui: { pluginId: NS, css: () => CARD_CSS },
       apply(ctx) {
+        ctxRef = ctx === undefined ? null : ctx
         ctx.effect(() => {
           const tag = ensureCardStyle()
           return () => {
