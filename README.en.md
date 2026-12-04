@@ -1,31 +1,34 @@
 # dsh-sidebar-rail
 
-Gives the DSH sidebar an icon rail: **panel entries move into a 40px vertical strip, and the
-workspace / session list keeps the whole remaining column.**
+Gives the DSH sidebar a real icon rail: collapsed, all that is left is a column of glyphs,
+and hovering the whale at the top opens the sidebar.
 
 [简体中文](README.md) | English
 
 ## What it does
 
-- **Left column, 40px:** every panel entry becomes a 36x36 icon square, one per row, in its
-  own scroll strip; the active one gets an accent bar;
-- **Right column:** brand, new session, workspaces, the session list and the account row —
-  with their width intact, so titles get back the space the icons used to take;
-- hovering an icon shows its panel name through the system tooltip.
-- a home (new session) button heads the icon column, doing the same thing as the shipped New session entry.
+- **Collapsed**, the sidebar is a 56px strip of icons; hovering one shows its panel name
+  through the system tooltip, not a drawn bubble.
+- **Hovering the whale at the top** expands the sidebar to 280px and floats it *over* the
+  content, so the conversation does not move. What expands is DSH's own workspace browser,
+  with its own rows, scrolling and context menus — there is no second copy of the list.
+- **Clicking the whale** while the sidebar is up for the hover pins it: the column goes back
+  into the layout and stops collapsing on its own.
+- The sidebar closes again once the pointer leaves both the strip and the panel, with a 240ms
+  grace period so crossing from one into the other does not flicker.
+- **A sidebar the user opens with the shipped button is untouched**: this plugin only exists
+  while the sidebar is collapsed, and produces not one rule while it is open.
 
-Turning the switch off restores the stock sidebar and leaves nothing behind.
+The plugin adds no glyph of its own: every icon in the strip ships with DSH.
 
-## Why not a narrower sidebar
+## Why not two columns inside the sidebar
 
-That was tried and it failed. The sidebar column is the first track of the shell grid and
-its width lives in an **inline style** on AppFrame (`gridTemplateColumns`). An outside
-stylesheet cannot reliably shrink that, because React rewrites it on every render. When the
-override missed, the column stayed at 280px while the rules that hide titles had already
-applied, so every session collapsed to a single letter.
-
-So the outer column is left alone and only the shipped scroll box inside the sidebar is
-re-laid out as a `40px | 1fr` grid.
+That was tried and it failed. Re-laying the inside out as `40px | 1fr` crushed the second
+column to half width while every row still measured itself against the whole sidebar, so the
+icon strip and the text rows drew over each other. The deeper problem is that **there is no
+second column to give**: collapsed, the sidebar is 0px wide on the desktop shells and 56px on
+the web. So the strip is drawn for the collapsed state alone and the open state is handed
+back to DSH untouched.
 
 ## How the class names are obtained
 

@@ -77,10 +77,16 @@ test('the collapsed frame rule touches only the first track', () => {
   assert.match(css === '' ? source : css, /grid-template-columns: 56px minmax\(0, 1fr\) minmax\(0, 0px\) !important/)
 })
 
-test('the flyout is the shipped browser, marked not moved', () => {
-  assert.match(source, /BROWSER_SHEET/)
-  assert.match(source, /setAttribute\('data-dsh-rail-flyout', ''\)/)
-  assert.equal(/appendChild\(node\)/.test(source), false, 'the browser is never re-parented')
+test('hovering a glyph opens the real sidebar, floated over the content', () => {
+  // The workspace list only exists when the shipped browser is wide, so the hover
+  // expands the sidebar instead of drawing a second copy of the list. CSS then takes
+  // that column out of flow, which is what keeps the conversation still.
+  assert.match(source, /function hookHoverExpand/)
+  assert.match(source, /setSidebarExpanded\(true\)/)
+  assert.match(source, /data-dsh-rail-hovered/)
+  assert.match(source, /position: fixed !important/)
+  // Nothing of this plugin's own may become a rail glyph: the whale already heads it.
+  assert.equal(/data-dsh-rail-home/.test(source), false, 'the strip holds shipped glyphs only')
 })
 
 test('the flyout opens and closes through one helper', () => {
