@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Narrow rail",
-    "description": "Squash the sidebar into a narrow rail: global entries become icons, sessions stay in it, hover reveals the full title."
+    "title": "Hover to expand",
+    "description": "Hover the whale at the top and the sidebar opens as an overlay over the content; move away and it closes."
   }
 }

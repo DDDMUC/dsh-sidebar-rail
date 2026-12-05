@@ -1,7 +1,7 @@
 {
   "name": "dsh-sidebar-rail",
-  "version": "0.0.1",
-  "description": "侧栏收起时只留一排图标；悬浮顶部的鲸鱼展开侧栏并浮在主内容之上。",
+  "version": "0.0.2",
+  "description": "鼠标悬浮顶部的鲸鱼，侧栏展开并浮在主内容之上；移开即收起。窄栏本身归 DSH。",
   "type": "module",
   "main": "src/index.js",
   "exports": {

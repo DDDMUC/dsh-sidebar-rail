@@ -1,5 +1,8 @@
-// Tests for what a DSH upgrade can break in this plugin: the class-name resolution,
-// the grid target, and the promise that nothing is hardcoded or half-applied.
+// Tests for what a DSH upgrade can break in this plugin.
+//
+// The plugin no longer draws the rail - DSH does - so these lock the two things that
+// are still its own: it never writes a shipped class name down, and every rule it
+// emits is scoped to a sidebar that exists only because the whale was hovered.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -8,70 +11,120 @@ import { fileURLToPath } from 'node:url'
 const clientPath = fileURLToPath(new URL('../src/client.js', import.meta.url))
 const source = readFileSync(clientPath, 'utf8')
 
-// String literals stripped, so a CSS suffix inside a rule does not read like a class.
-const codeOnly = source.replace(/'[^'\n]*'/g, "''")
+// String literals and comments stripped, so a CSS suffix inside a rule - or a class
+// name quoted in a comment - does not read like a hardcoded shipped class.
+const codeOnly = source
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/^\s*\/\/.*$/gm, '')
+  .replace(/'[^'\n]*'/g, "''")
 
 test('no shipped class hash is spelled out', () => {
   // Every sidebar class is <hash>_<local> and the hash changes per build. Writing one
   // down is precisely how the previous attempt at this idea died.
   const offenders = []
-  const pattern = /[A-Za-z0-9-]{4,}_(root|panelList|panelRow|panelTitle|regionArea|scrollArea|footArea|panelEntry)\b/g
+  const pattern = /[A-Za-z0-9-]{4,}_(root|panelList|panelRow|panelTitle|regionArea|scrollArea|footArea|panelEntry|frame|sidebarCol)\b/g
   let match
   while ((match = pattern.exec(codeOnly)) !== null) offenders.push(match[0])
   assert.deepEqual(offenders, [], 'hardcoded shipped class found: ' + offenders.join(', '))
 })
 
-test('the names come out of the module DSH injects for itself', () => {
-  // The sheet tag carries the module text with the live hash, so it is the only
-  // source that cannot disagree with the styles DSH is actually using.
-  assert.ok(
-    source.includes("style[data-plugin-css=\"' + sheet + '\"]"),
-    'the tag must be looked up through data-plugin-css',
-  )
-  assert.ok(
-    source.includes('@deepseek-ai/dsh-client-ui-sidebar/SidebarRoot.module.css'),
-    'and it must be the sidebar module',
-  )
-  assert.ok(source.includes('textContent'), 'the module text is where the names live')
-  assert.ok(source.includes("-]+_") && source.includes(" + key"), "each key is matched with its hash captured")
+test('the two elements it needs are matched by their stable name suffix', () => {
+  // No hash, no data attribute: the shell has always spelled these names the same way.
+  assert.ok(source.includes('"_frame"'), 'the frame track is what the float must hold')
+  assert.ok(source.includes('"_sidebarCol"'), 'the column is what gets lifted out of flow')
+  assert.ok(source.includes('"logoRow"'), 'and the whale sits in the shipped logo row')
 })
 
-test('a missing key draws nothing instead of half a skin', () => {
-  // The resolution returns null on any missing required key, and paint returns
-  // false without writing a stylesheet. Half a skin is worse than none: the first
-  // attempt left titles hidden over a column that never narrowed.
-  assert.ok(source.includes('if (match === null) return null'), 'a missing key must abort')
-  assert.ok(source.includes('if (names === null) return false'), 'and paint must not draw')
+test('the plugin does not restyle the collapsed sidebar', () => {
+  // DSH draws its own rail. Every width, gap, icon size and tooltip used to be
+  // overridden here, and every one of those overrides fought the host and drifted on
+  // each build. The plugin must not grow them back.
+  for (const forbidden of [
+    'gap: 12px',
+    'width: 36px',
+    'clip-path: inset(50%)',
+    'display: none !important',
+    'panelTitle',
+    'panelRow',
+    'panelList',
+  ]) {
+    assert.equal(source.includes(forbidden), false, 'the plugin must not restyle the host: ' + forbidden)
+  }
 })
 
-test('the strip layout is scoped to the collapsed frame', () => {
-  // The plugin's job is the collapsed strip only. While the sidebar is open DSH
-  // already lays it out correctly, and a previous build that changed it there broke
-  // the open sidebar completely - so the scope is not a detail, it is the contract.
-  const railBlock = source.slice(source.indexOf('function railCss'), source.indexOf('// --- painting'))
-  assert.ok(railBlock.includes('[data-sidebar-collapsed]'), 'every rule keys off the shipped marker')
-  assert.ok(railBlock.includes('grid-template-columns: 56px'), 'the strip gets its own track back')
-  assert.ok(railBlock.includes("c('panelList')"), 'the icon strip is the panel list')
-  assert.ok(railBlock.includes("c('regionArea')"), 'and the workspace column leaves it')
+test('every rule is built on the hover marker, not on being collapsed', () => {
+  // Being collapsed is the host's state and the plugin has no say in it. The only
+  // state it owns is "the whale is under the pointer right now" - and if a rule is
+  // keyed on anything else it will leak into a sidebar the user opened themselves.
+  const floatBlock = source.slice(source.indexOf('function floatCss'), source.indexOf('function paint'))
+  assert.ok(floatBlock.length > 0, 'the float rules must exist')
+  assert.match(floatBlock, /const open = 'html\[' \+ HOVERED \+ '="on"\]'/, 'the scope is the hover marker')
+  // Every emitted selector has to start from that prefix.
+  const emitted = floatBlock.match(/open \+ '[^']*'/g) ?? []
+  assert.ok(emitted.length >= 2, 'there must be a frame rule and a column rule')
+  for (const line of emitted) {
+    assert.ok(line.startsWith("open + '"), 'every selector must derive from the hover scope')
+  }
+  assert.equal(/data-sidebar-collapsed.*\{/.test(floatBlock), false,
+    'no rule may be keyed on the host\'s collapsed state')
 })
 
-test('the panel label stays in the accessibility tree', () => {
-  // The label leaves the screen with clip-path, not display:none, so the buttons
-  // keep their names for a screen reader and for tooltips.
-  assert.ok(source.includes('clip-path: inset(50%)'), 'the label must be clipped, not removed')
-  assert.equal(/panelTitle[\s\S]{0,200}display: none/.test(source), false, 'display:none would drop the accessible name')
+test('the float holds the collapsed width so the content does not jump', () => {
+  // Expanding normally would give the column layout space and shove the conversation
+  // sideways under the pointer. The track is pinned to the width the column had while
+  // collapsed, which is measured at hover time - not written down as a literal, since
+  // that width belongs to the host.
+  assert.match(source, /restingWidth = column === null \? 0 : Math\.round/)
+  assert.match(source, /grid-template-columns: ' \+ restingWidth \+ 'px/)
+  assert.equal(/grid-template-columns: 56px minmax/.test(source), false, 'no literal collapsed width')
 })
 
-test('teardown removes only what this plugin drew', () => {
+test('the timings are configurable and clamped', () => {
+  assert.ok(source.includes("const LIMITS = { graceMs: [0, 1000], animMs: [0, 1000] }"))
+  assert.match(source, /clampSetting\('graceMs', parsed\.graceMs\)/)
+  assert.match(source, /clampSetting\('animMs', parsed\.animMs\)/)
+  assert.match(source, /transition-duration: ' \+ readFlags\(\)\.animMs \+ 'ms/)
+  assert.match(source, /\}, readFlags\(\)\.graceMs\)/)
+})
+
+test('there is no on/off switch of its own', () => {
+  // DSH already enables and disables plugins. A second switch would be a second truth
+  // about the same thing - and the previous build shipped one that could not be
+  // honoured without a reload, which read as broken.
+  assert.equal(source.includes("row('rail'"), false, 'the master switch must be gone')
+  assert.equal(source.includes("row('hoverTitles'"), false, 'and the tooltip switch too')
+  assert.equal(/\brail: true\b/.test(source), false, 'nor a rail flag in the defaults')
+  assert.equal(/\bhoverTitles\b/.test(source), false, 'nor a hoverTitles flag')
+})
+
+test('the whale is hooked once and can be unhooked', () => {
+  // The glyph belongs to DSH, and a disabled plugin must not keep a listener on it.
+  assert.match(source, /function hookHoverExpand/)
+  assert.match(source, /hook\.button\.removeEventListener\('pointerenter', hook\.open\)/)
+  assert.match(source, /hook\.button\.removeEventListener\('click', hook\.pin, true\)/)
+  assert.match(source, /unhookHoverExpand\(\)/, 'teardown must call it')
+})
+
+test('hovering opens the real sidebar and leaving closes it again', () => {
+  assert.match(source, /function setSidebarExpanded/)
+  assert.match(source, /'expandSidebar' : 'collapseSidebar'/)
+  assert.match(source, /function scheduleHoverCollapse/)
+  assert.match(source, /if \(!hoverExpanded\) return/, 'a user-opened sidebar is not ours to close')
+})
+
+test('clicking while hover-open pins it', () => {
+  // The captured click drops the marker so the column goes back into flow: that is
+  // the ordinary expansion DSH would have made, and it stops collapsing on its own.
+  assert.match(source, /const pin = \(event\) => \{/)
+  assert.match(source, /removeAttribute\(HOVERED\)/)
+  assert.match(source, /addEventListener\('click', pin, true\)/)
+})
+
+test('teardown removes only what this plugin added', () => {
   assert.ok(source.includes('function unpaint'), 'there must be a teardown')
-  assert.ok(source.includes("removeAttribute(ATTR)"), 'the scope attribute must go')
-  assert.ok(source.includes("removeAttribute('data-dsh-rail-title')"), 'the tooltip mark must go')
-  assert.ok(source.includes("removeAttribute('title')"), 'and the title it added')
+  assert.ok(source.includes('removeAttribute(HOVERED)'), 'the hover marker must go')
   assert.ok(source.includes('styleTag.parentNode.removeChild(styleTag)'), 'and the stylesheet')
-})
-
-test('switching the rail off restores the stock sidebar without a reload', () => {
-  assert.ok(source.includes('else unpaint()'), 'the flag listener must unpaint when off')
+  assert.ok(source.includes('removeEventListener(\'pointermove\', onPointerMoveTrack)'), 'and the tracker')
 })
 
 test('the settings card is exported for the aggregator', () => {
