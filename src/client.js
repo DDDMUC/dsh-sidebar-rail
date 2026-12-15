@@ -181,6 +181,45 @@ window.__ModuleLoader__.load({
      * build the workspace rows. Expanding the real sidebar is what makes DSH render
      * them, and the rules above then keep the expansion out of the layout.
      */
+    let collapseObserver = null
+    let collapseWatchdog = 0
+
+    /** 撤掉悬浮浮层：不透明背景再留一小会，覆盖收起后的过渡。 */
+    function releaseOverlay() {
+      if (collapseObserver !== null) { collapseObserver.disconnect(); collapseObserver = null }
+      if (collapseWatchdog !== 0) { window.clearTimeout(collapseWatchdog); collapseWatchdog = 0 }
+      const rootEl = document.documentElement
+      rootEl.removeAttribute(HOVERED)
+      rootEl.setAttribute(CLOSING, 'on')
+      if (closingTimer !== 0) window.clearTimeout(closingTimer)
+      closingTimer = window.setTimeout(function () {
+        closingTimer = 0
+        rootEl.removeAttribute(CLOSING)
+      }, Math.max(readFlags().animMs, 300) + 200)
+    }
+
+    /**
+     * 等 DSH 真的切到 collapsed 再撤浮层。
+     *
+     * 先撤 HOVERED 的话，React 状态还是「展开」—— 那一帧侧栏回到文档流、占 280px，
+     * 正文被往右推；之后才 collapse 收回去。顺序反过来（先 collapse，等
+     * data-sidebar-collapsed 出现再撤）时网格一直钉在 restingWidth，正文不动。
+     */
+    function releaseOverlayAfterCollapse() {
+      if (document.querySelector('[data-sidebar-collapsed]') !== null) { releaseOverlay(); return }
+      if (collapseObserver === null) {
+        collapseObserver = new MutationObserver(function () {
+          if (document.querySelector('[data-sidebar-collapsed]') !== null) releaseOverlay()
+        })
+        collapseObserver.observe(document.documentElement, {
+          attributes: true, attributeFilter: ['data-sidebar-collapsed'], subtree: true,
+        })
+      }
+      if (collapseWatchdog === 0) {
+        collapseWatchdog = window.setTimeout(function () { collapseWatchdog = 0; releaseOverlay() }, 400)
+      }
+    }
+
     function setSidebarExpanded(expanded) {
       const layout = ctxRef !== null && typeof ctxRef.get === 'function' ? ctxRef.get('layout') : undefined
       if (layout === undefined || layout === null) return false
@@ -192,27 +231,14 @@ window.__ModuleLoader__.load({
         if (restingWidth === 0) restingWidth = 56
         paint()
         rootEl.setAttribute(HOVERED, 'on')
-      } else {
-        rootEl.removeAttribute(HOVERED)
-        // HOVERED 一撤，上面那条不透明背景就没了 —— 但列还要用 0.3s 收回 56px，
-        // 这期间它是宽的，会整段透出底下的正文。用 CLOSING 把背景留到动画结束。
-        rootEl.setAttribute(CLOSING, 'on')
-        if (closingTimer !== 0) window.clearTimeout(closingTimer)
-        closingTimer = window.setTimeout(function () {
-          closingTimer = 0
-          rootEl.removeAttribute(CLOSING)
-        }, Math.max(readFlags().animMs, 300) + 200)
       }
       const action = expanded ? 'expandSidebar' : 'collapseSidebar'
-      if (typeof layout[action] === 'function') {
-        layout[action]()
-        return true
-      }
-      if (typeof layout.toggleSidebar === 'function') {
-        layout.toggleSidebar()
-        return true
-      }
-      return false
+      const call = typeof layout[action] === 'function' ? layout[action]
+        : typeof layout.toggleSidebar === 'function' ? layout.toggleSidebar : null
+      if (call === null) return false
+      call.call(layout)
+      if (!expanded) releaseOverlayAfterCollapse()
+      return true
     }
 
     /**
@@ -331,6 +357,8 @@ window.__ModuleLoader__.load({
       styleTag = null
       document.documentElement.removeAttribute(HOVERED)
       document.documentElement.removeAttribute(CLOSING)
+      if (collapseObserver !== null) { collapseObserver.disconnect(); collapseObserver = null }
+      if (collapseWatchdog !== 0) { window.clearTimeout(collapseWatchdog); collapseWatchdog = 0 }
       unhookHoverExpand()
     }
 
