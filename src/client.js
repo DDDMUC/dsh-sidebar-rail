@@ -33,6 +33,8 @@ window.__ModuleLoader__.load({
     /** Bounds for the two timings, so a typo cannot make hover unusable. */
     const LIMITS = { graceMs: [0, 1000], animMs: [0, 1000] }
     const HOVERED = 'data-dsh-rail-hovered'
+    /** 收起动画期间临时加在 html 上：列还是宽的，但 HOVERED 已撤 → 背景会透 90% 的明。 */
+    const CLOSING = 'data-dsh-rail-closing'
 
     /** Clamp one numeric setting to its range, falling back to the default. */
     function clampSetting(key, value) {
@@ -99,6 +101,7 @@ window.__ModuleLoader__.load({
     let hoverExpanded = false
     /** Timer that collapses it again once the pointer leaves. */
     let hoverTimer = 0
+    let closingTimer = 0
     /** Width the collapsed column had when the hover started; the overlay holds it. */
     let restingWidth = 0
 
@@ -153,6 +156,9 @@ window.__ModuleLoader__.load({
         '  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-base)) !important;',
         '  box-shadow: 0 8px 32px rgba(0,0,0,.18) !important;',
         '}',
+        'html[' + CLOSING + '="on"] [class*="_sidebarCol"] {',
+        '  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-base)) !important;',
+        '}',
       ].join('\n')
     }
 
@@ -188,6 +194,14 @@ window.__ModuleLoader__.load({
         rootEl.setAttribute(HOVERED, 'on')
       } else {
         rootEl.removeAttribute(HOVERED)
+        // HOVERED 一撤，上面那条不透明背景就没了 —— 但列还要用 0.3s 收回 56px，
+        // 这期间它是宽的，会整段透出底下的正文。用 CLOSING 把背景留到动画结束。
+        rootEl.setAttribute(CLOSING, 'on')
+        if (closingTimer !== 0) window.clearTimeout(closingTimer)
+        closingTimer = window.setTimeout(function () {
+          closingTimer = 0
+          rootEl.removeAttribute(CLOSING)
+        }, Math.max(readFlags().animMs, 300) + 200)
       }
       const action = expanded ? 'expandSidebar' : 'collapseSidebar'
       if (typeof layout[action] === 'function') {
@@ -316,6 +330,7 @@ window.__ModuleLoader__.load({
       if (styleTag !== null && styleTag.parentNode !== null) styleTag.parentNode.removeChild(styleTag)
       styleTag = null
       document.documentElement.removeAttribute(HOVERED)
+      document.documentElement.removeAttribute(CLOSING)
       unhookHoverExpand()
     }
 
