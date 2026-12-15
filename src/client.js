@@ -244,7 +244,10 @@ window.__ModuleLoader__.load({
 
     /** Find the whale and hook it; safe to call on every re-render. */
     function hookWhale() {
-      const brand = document.querySelector('[class*="logoRow"] button')
+      // 这个 toggle 的位置随平台分支：web 放 logoRow（!darwinDesktop），macOS 桌面
+      // 版放 topStrip（darwinDesktop）。logoRow 里的 button 在 darwin 上根本不存在 →
+      // 用 DSH 自己的 data-sidebar-toggle 标记找它，两个平台都命中。
+      const brand = document.querySelector('[data-sidebar-toggle]') || document.querySelector('[class*="logoRow"] button')
       if (brand !== null) hookHoverExpand(brand)
     }
 
