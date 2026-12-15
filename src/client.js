@@ -148,6 +148,9 @@ window.__ModuleLoader__.load({
         '  bottom: 0 !important;',
         '  width: 280px !important;',
         '  z-index: 60 !important;',
+        // darwin 上 DSH 给 sidebarCol 的是 90% 透明的 color-mix，原地展开时后面是窗口背景、
+        // 看不出来；浮到内容上面就透出底下的字。浮起时换成不透明的侧栏填充色。
+        '  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-base)) !important;',
         '  box-shadow: 0 8px 32px rgba(0,0,0,.18) !important;',
         '}',
       ].join('\n')
