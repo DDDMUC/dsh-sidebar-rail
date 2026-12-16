@@ -131,3 +131,26 @@ test('the settings card is exported for the aggregator', () => {
   assert.ok(source.includes('__settings: { RailCard }'), 'the card must be exported')
   assert.ok(source.includes('__ui: { pluginId: NS'), 'with its stylesheet')
 })
+
+test('the settings card CSS is scoped and cannot restyle other plugins', () => {
+  // CARD_CSS is appended to <head>, so its selectors are global. It used to define a
+  // bare `.dsr-input` - the same class dsh-session-inline-rename gives its inline
+  // editor field. When this sheet came later in the cascade it resized that field to
+  // 88px and painted its `:focus-visible` ring back: an outer pill plus an inner box
+  // around the text. Every rule lives under `.dsr-form`, and the field carries a
+  // rail-specific class so no other plugin's `.dsr-input` can match it either.
+  const card = source.slice(source.indexOf('const CARD_CSS'), source.indexOf('function ensureCardStyle'))
+  assert.ok(card.length > 0, 'CARD_CSS must exist')
+  const rules = [...card.matchAll(/'([^'\n]*\{[^'\n]*\})'/g)].map((match) => match[1])
+  assert.ok(rules.length >= 8, 'all card rules are found')
+  for (const rule of rules) {
+    const selector = rule.slice(0, rule.indexOf('{'))
+    assert.ok(
+      selector === '.dsr-form' || selector.startsWith('.dsr-form '),
+      'every card selector must be scoped under .dsr-form: ' + selector,
+    )
+  }
+  assert.equal(/\.dsr-input\b/.test(card), false, 'the generic .dsr-input class must not come back')
+  assert.ok(source.includes("className: 'dsr-number-input'"), 'the field uses a rail-specific class')
+  assert.ok(source.includes('.dsr-form .dsr-number-input:focus-visible{'), 'its focus ring is scoped too')
+})

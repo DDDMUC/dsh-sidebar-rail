@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.4
+
+### 修复
+
+- **设置卡片的 CSS 泄漏到全局，把改名输入框画成了双框。** `CARD_CSS` 是直接插进 `<head>` 的，
+  里面有裸的 `.dsr-input` / `.dsr-input:focus-visible`（88px 宽、2px 蓝色描边）—— 和
+  `dsh-session-inline-rename` 的输入框 `.dsr-input` 同名。它排在后面时就会命中那个输入框：
+  `:focus-visible` 的 `outline: 2px solid rgba(76,141,255,.45)` 就是改名时看到的
+  「外框 + 里面一圈小框」。现在所有卡片规则都收在 `.dsr-form` 下，输入框类名也改成
+  `.dsr-number-input`。
+- 新增回归测试：卡片 CSS 里的每条规则都必须在 `.dsr-form` 作用域内。
+
 ## 0.0.3
 
 ### 修好

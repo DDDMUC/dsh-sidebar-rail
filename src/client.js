@@ -364,16 +364,22 @@ window.__ModuleLoader__.load({
 
     // --- the settings card -----------------------------------------------------
 
+    // Every selector is scoped under `.dsr-form`. This sheet lands in <head>, so a bare
+    // `.dsr-input` rule here styles every element with that class in the WHOLE document:
+    // dsh-session-inline-rename's inline editor input is also `.dsr-input`, and when this
+    // sheet came later in the cascade its 88px width and pale-blue :focus-visible ring
+    // repainted that editor - the outer pill plus one small box around the text. The
+    // field's class is rail-specific as well, so nothing else can pick it up.
     const CARD_CSS = [
       '.dsr-form{display:flex;flex-direction:column;gap:8px}',
-      '.dsr-setting{position:relative;display:flex;align-items:flex-start;gap:16px;padding:12px 0;width:100%}',
-      '.dsr-setting-text{flex:1;min-width:0}',
-      '.dsr-setting-title{font-size:13px;font-weight:600;line-height:20px}',
-      '.dsr-setting-desc{font-size:12px;line-height:18px;opacity:.7;margin-top:2px}',
-      '.dsr-number{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}',
-      '.dsr-input{width:88px;height:32px;box-sizing:border-box;padding:0 10px;border:1px solid rgba(127,127,127,.35);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:right}',
-      '.dsr-input:focus-visible{outline:2px solid rgba(76,141,255,.45);outline-offset:1px;border-color:transparent}',
-      '.dsr-unit{font-size:12px;opacity:.7;min-width:18px}',
+      '.dsr-form .dsr-setting{position:relative;display:flex;align-items:flex-start;gap:16px;padding:12px 0;width:100%}',
+      '.dsr-form .dsr-setting-text{flex:1;min-width:0}',
+      '.dsr-form .dsr-setting-title{font-size:13px;font-weight:600;line-height:20px}',
+      '.dsr-form .dsr-setting-desc{font-size:12px;line-height:18px;opacity:.7;margin-top:2px}',
+      '.dsr-form .dsr-number{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}',
+      '.dsr-form .dsr-number-input{width:88px;height:32px;box-sizing:border-box;padding:0 10px;border:1px solid rgba(127,127,127,.35);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:right}',
+      '.dsr-form .dsr-number-input:focus-visible{outline:2px solid rgba(76,141,255,.45);outline-offset:1px;border-color:transparent}',
+      '.dsr-form .dsr-unit{font-size:12px;opacity:.7;min-width:18px}',
     ].join('\n')
 
     function ensureCardStyle() {
@@ -411,7 +417,7 @@ window.__ModuleLoader__.load({
             h('input', {
               key: 'input',
               type: 'number',
-              className: 'dsr-input',
+              className: 'dsr-number-input',
               min: String(range[0]),
               max: String(range[1]),
               step: '10',
