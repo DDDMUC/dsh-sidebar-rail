@@ -102,32 +102,6 @@ window.__ModuleLoader__.load({
     /** Timer that collapses it again once the pointer leaves. */
     let hoverTimer = 0
     let closingTimer = 0
-    let railDiagLast = ''
-    function railDiag(tag) {
-      try {
-        var col = sidebarColumn()
-        var frame = document.querySelector('[class*="_frame"]')
-        var t = document.querySelector('[data-sidebar-toggle]')
-        var rec = {
-          tv: 7, tag: tag,
-          hovered: document.documentElement.hasAttribute(HOVERED),
-          closing: document.documentElement.hasAttribute(CLOSING),
-          collapsed: document.querySelector('[data-sidebar-collapsed]') !== null,
-          hoverExpanded: hoverExpanded,
-          w: col ? Math.round(col.getBoundingClientRect().width) : null,
-          cols: frame ? window.getComputedStyle(frame).gridTemplateColumns : null,
-          toggleTop: t ? t.style.top : null,
-          togglePos: t ? window.getComputedStyle(t).position : null,
-          justify: t && t.parentElement ? window.getComputedStyle(t.parentElement).justifyContent : null,
-          hooked: t === null ? null : t.hasAttribute('data-dsh-rail-hover'),
-          toggleCount: document.querySelectorAll('[data-sidebar-toggle]').length,
-        }
-        var s = JSON.stringify(rec)
-        if (s === railDiagLast) return
-        railDiagLast = s
-        fetch('http://127.0.0.1:51931/diag', { method: 'POST', mode: 'no-cors', body: s }).catch(function () {})
-      } catch (e) {}
-    }
     /** Width the collapsed column had when the hover started; the overlay holds it. */
     let restingWidth = 0
 
@@ -216,7 +190,6 @@ window.__ModuleLoader__.load({
       if (collapseWatchdog !== 0) { window.clearTimeout(collapseWatchdog); collapseWatchdog = 0 }
       const rootEl = document.documentElement
       rootEl.removeAttribute(HOVERED)
-      railDiag('release')
       rootEl.setAttribute(CLOSING, 'on')
       if (closingTimer !== 0) window.clearTimeout(closingTimer)
       closingTimer = window.setTimeout(function () {
@@ -236,7 +209,7 @@ window.__ModuleLoader__.load({
       if (document.querySelector('[data-sidebar-collapsed]') !== null) { releaseOverlay(); return }
       if (collapseObserver === null) {
         collapseObserver = new MutationObserver(function () {
-          if (document.querySelector('[data-sidebar-collapsed]') !== null) { railDiag('collapsed-seen'); releaseOverlay() }
+          if (document.querySelector('[data-sidebar-collapsed]') !== null) releaseOverlay()
         })
         collapseObserver.observe(document.documentElement, {
           attributes: true, attributeFilter: ['data-sidebar-collapsed'], subtree: true,
@@ -264,7 +237,6 @@ window.__ModuleLoader__.load({
         : typeof layout.toggleSidebar === 'function' ? layout.toggleSidebar : null
       if (call === null) return false
       call.call(layout)
-      railDiag(expanded ? 'after-expand' : 'after-collapse')
       if (!expanded) releaseOverlayAfterCollapse()
       return true
     }
@@ -276,14 +248,12 @@ window.__ModuleLoader__.load({
      * to DSH, and a disabled plugin must not keep reacting on it.
      */
     function hookHoverExpand(button) {
-      if (button.getAttribute('data-dsh-rail-hover') !== null) { railDiag('hook-skip'); return }
+      if (button.getAttribute('data-dsh-rail-hover') !== null) return
       button.setAttribute('data-dsh-rail-hover', '')
       const open = () => {
-        railDiag(collapsedFrame() === null ? 'enter-null' : 'enter')
         if (hoverTimer !== 0) { clearTimeout(hoverTimer); hoverTimer = 0 }
         if (collapsedFrame() === null) return
         hoverExpanded = setSidebarExpanded(true)
-        railDiag('open-called')
       }
       // A click while the sidebar is up only for the hover pins it: the marker is
       // dropped and the column goes back into flow, which is the ordinary expansion
@@ -301,7 +271,6 @@ window.__ModuleLoader__.load({
       button.addEventListener('focus', open)
       button.addEventListener('click', pin, true)
       hoverHooks.push({ button, open, pin })
-      railDiag('hook-add')
     }
 
     /** Take the hover listeners back off the whale. */
@@ -486,7 +455,6 @@ window.__ModuleLoader__.load({
             document.addEventListener('pointermove', onPointerMoveTrack, { passive: true })
           }
           hookWhale()
-          const diagTimer = window.setInterval(function () { railDiag('poll') }, 500)
           // The sidebar re-renders on its own schedule and swaps the whale node out
           // from under a listener; re-hooking on mutation is cheaper than guessing.
           let bodyObserver = null
@@ -501,7 +469,6 @@ window.__ModuleLoader__.load({
               hoverTimer = 0
             }
             if (bodyObserver !== null) bodyObserver.disconnect()
-            window.clearInterval(diagTimer)
             unhookHoverExpand()
             unpaint()
             doc.removeAttribute('data-dsh-rail-track')

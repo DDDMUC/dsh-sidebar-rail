@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.0.3
+
+### 修好
+
+- **macOS 桌面版的悬浮不生效**：`hookWhale()` 原来找 `[class*="logoRow"] button`，
+  这个 toggle 只在 web 分支放在 logoRow；桌面分支在 topStrip，logoRow 里没有 button。
+  改用 toggle 自己带的 `[data-sidebar-toggle]` 后两个平台都能 hook 上。
+- **悬浮展开的面板半透明**：DSH 在 darwin 上给 sidebarCol 的是 90% 透明的填充，
+  浮到正文上会透字。悬浮期间改为不透明的 `--dsw-specific-sidebar-fill`。
+- **退出悬浮的瞬间先展开再收回、还透字**：先 `collapseSidebar()` 等
+  `data-sidebar-collapsed` 出现，再撤 `HOVERED` 浮层（以前先撤浮层，React 还是展开态，
+  侧栏回到文档流把正文往右推一下）。收起过渡期间背景保持不透明。
+- **第二次悬浮不展开**：与 `dsh-sidebar-strip` 的联动——收起后 strip 现在会监听
+  `data-dsh-rail-hovered` 变化，把鲸鱼的位移和 no-drag 重新加上。
+
 ## 0.0.2
 
 **这个插件不再画窄栏了。** DSH 自己有了窄栏，插件改为只管一件事：悬浮展开。

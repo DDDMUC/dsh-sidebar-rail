@@ -83,7 +83,7 @@ test('nothing is written until the plugin itself opens the sidebar', () => {
   }
 })
 
-test('the only rules it emits are the two overlay rules', () => {
+test('the only rules it emits are the overlay rules plus the closing background guard', () => {
   const floatBlock = source.slice(source.indexOf('function floatCss'), source.indexOf('function paint'))
   // The rules are built by concatenation, so match the emitted text rather than the
   // literals: comments in between would split a naive quote scan.
@@ -93,7 +93,8 @@ test('the only rules it emits are the two overlay rules', () => {
     'nothing about the collapsed layout may reappear')
   // Only the two overlay rules, and at most one property for the layout itself.
   const selectors = floatBlock.match(/\[class\*="_[A-Za-z]+"\]/g) ?? []
-  assert.equal(selectors.length, 2, 'exactly a frame rule and a column rule')
+  // normal + closing-phase background of the same column = 3 matches
+  assert.equal(selectors.length, 3, 'a frame rule, a column rule and the column background guard')
 })
 
 test('hovering the whale opens the real sidebar', () => {
