@@ -154,3 +154,14 @@ test('the settings card CSS is scoped and cannot restyle other plugins', () => {
   assert.ok(source.includes("className: 'dsr-number-input'"), 'the field uses a rail-specific class')
   assert.ok(source.includes('.dsr-form .dsr-number-input:focus-visible{'), 'its focus ring is scoped too')
 })
+
+test('the keep-open region is one rectangle that reaches the window top', () => {
+  // On Windows the title-row band sits above the column's own top edge. Judging the
+  // region by the column rect alone collapsed the sidebar while the pointer was still
+  // in that band, so the region starts at the window top and keeps the column's own
+  // x-range: one rectangle, and anything right of it still collapses.
+  assert.match(source, /function pointerInRegion\(event, rect\)/)
+  assert.match(source, /event\.clientX >= Math\.min\(rect\.top, 0\)|event\.clientY >= Math\.min\(rect\.top, 0\)/)
+  assert.match(source, /event\.clientX < rect\.left \|\| event\.clientX > rect\.right/)
+  assert.match(source, /pointerInRegion\(event, rect\)/, 'the tracker must use that region')
+})
